@@ -1,0 +1,326 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  LayoutDashboard, 
+  History, 
+  SmartphoneNfc, 
+  Receipt, 
+  ChevronLeft, 
+  Lock, 
+  CheckCircle2, 
+  ArrowUpRight, 
+  ArrowDownLeft,
+  ScanLine,
+  Bell,
+  Camera,
+  X,
+  Zap,
+  RefreshCw,
+  Calendar,
+  CreditCard,
+  Trash2
+} from 'lucide-react';
+
+export default function App() {
+  // Estados principales
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [balance, setBalance] = useState(17320.50);
+  const [notification, setNotification] = useState(null);
+  const [isScanning, setIsScanning] = useState(false);
+  const [scannedData, setScannedData] = useState(null);
+  
+  // Lista de transacciones
+  const [transactions, setTransactions] = useState([
+    { id: 1, type: 'expense', merchant: 'Carrefour', amount: 85.50, date: 'Hoy' },
+    { id: 2, type: 'income', merchant: 'Nómina Tech', amount: 2450.00, date: 'Ayer' },
+  ]);
+
+  // Lista de domiciliaciones
+  const [domiciliations, setDomiciliations] = useState([
+    { id: 101, merchant: 'Iberdrola S.A.', amount: 'Variable', nextDate: '05 May', frequency: 'Mensual' },
+    { id: 102, merchant: 'Netflix Premium', amount: 17.99, nextDate: '12 May', frequency: 'Mensual' },
+  ]);
+
+  const notify = (msg) => {
+    setNotification(msg);
+    setTimeout(() => setNotification(null), 3000);
+  };
+
+  // Función para procesar el pago del recibo puntual
+  const handlePayReceipt = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const amount = parseFloat(formData.get('amount'));
+    const issuer = formData.get('issuer');
+
+    if (amount > balance) {
+      notify("Saldo insuficiente para esta operación");
+      return;
+    }
+
+    setBalance(prev => prev - amount);
+    setTransactions([
+      { 
+        id: Date.now(), 
+        type: 'expense', 
+        merchant: issuer, 
+        amount: amount, 
+        date: 'Recién pagado' 
+      }, 
+      ...transactions
+    ]);
+
+    notify(`¡Pago de ${amount}€ realizado con éxito!`);
+    setScannedData(null);
+    setActiveTab('dashboard');
+  };
+
+  // Función para registrar nueva domiciliación
+  const handleRegisterDomiciliation = (e) => {
+    e.preventDefault();
+    const formData = new FormData(e.target);
+    const merchant = formData.get('merchant');
+    const amount = formData.get('amount') || 'Variable';
+
+    const newDom = {
+      id: Date.now(),
+      merchant: merchant,
+      amount: amount !== 'Variable' ? parseFloat(amount) : 'Variable',
+      nextDate: 'Pendiente',
+      frequency: formData.get('frequency')
+    };
+
+    setDomiciliations([newDom, ...domiciliations]);
+    notify(`Domiciliación de ${merchant} configurada`);
+    setActiveTab('payments');
+  };
+
+  const deleteDomiciliation = (id) => {
+    setDomiciliations(domiciliations.filter(d => d.id !== id));
+    notify("Domiciliación cancelada correctamente");
+  };
+
+  // Simulación de escaneo de código QR
+  const simulateScan = () => {
+    notify("Escaneando código...");
+    setTimeout(() => {
+      const mockData = {
+        issuer: "Suministros Agua S.A.",
+        id: "W-9928374",
+        ref: "REC-2024-001",
+        amount: 42.15
+      };
+      setScannedData(mockData);
+      setIsScanning(false);
+      setActiveTab('payForm');
+      notify("Código detectado correctamente");
+    }, 1500);
+  };
+
+  // --- Sub-componentes de vistas ---
+
+  const ScannerView = () => (
+    <div className="fixed inset-0 z-[60] bg-black flex flex-col items-center justify-center p-6 animate-in fade-in duration-300">
+      <div className="absolute top-8 right-8 text-white cursor-pointer" onClick={() => setIsScanning(false)}>
+        <X size={32} />
+      </div>
+      
+      <div className="text-center mb-8">
+        <h2 className="text-xl font-bold text-white mb-2">Escanear Recibo</h2>
+        <p className="text-slate-400 text-sm">Enfoca el código QR o de barras del documento</p>
+      </div>
+
+      <div className="relative w-72 h-72">
+        <div className="absolute top-0 left-0 w-12 h-12 border-t-4 border-l-4 border-blue-500 rounded-tl-2xl"></div>
+        <div className="absolute top-0 right-0 w-12 h-12 border-t-4 border-r-4 border-blue-500 rounded-tr-2xl"></div>
+        <div className="absolute bottom-0 left-0 w-12 h-12 border-b-4 border-l-4 border-blue-500 rounded-bl-2xl"></div>
+        <div className="absolute bottom-0 right-0 w-12 h-12 border-b-4 border-r-4 border-blue-500 rounded-br-2xl"></div>
+        <div className="absolute top-0 left-0 w-full h-1 bg-blue-500/50 shadow-[0_0_15px_rgba(59,130,246,0.8)] animate-bounce mt-4"></div>
+        <div onClick={simulateScan} className="w-full h-full flex items-center justify-center cursor-pointer group">
+          <Camera size={48} className="text-slate-700 group-hover:text-blue-500 transition-colors duration-300" />
+        </div>
+      </div>
+    </div>
+  );
+
+  const DashboardView = () => (
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="bg-gradient-to-br from-blue-600 to-indigo-900 p-8 rounded-[2rem] text-white shadow-xl">
+        <p className="text-blue-100 text-sm mb-1">Saldo total</p>
+        <h2 className="text-4xl font-bold mb-6">{balance.toLocaleString('es-ES')} €</h2>
+        <div className="flex gap-3">
+          <button onClick={() => setActiveTab('payForm')} className="bg-white/10 hover:bg-white/20 backdrop-blur-md px-4 py-2 rounded-xl text-sm font-bold transition-all">Pagar</button>
+          <button onClick={() => setActiveTab('domiciliationForm')} className="bg-white/10 hover:bg-white/20 backdrop-blur-md px-4 py-2 rounded-xl text-sm font-bold transition-all">Domiciliar</button>
+          <button onClick={() => setActiveTab('bizum')} className="bg-[#00AAAD] px-4 py-2 rounded-xl text-sm font-bold transition-all">Bizum</button>
+        </div>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-[2rem] p-6">
+        <h3 className="text-white font-bold mb-4 flex items-center gap-2"><History size={18} /> Movimientos</h3>
+        <div className="space-y-4">
+          {transactions.slice(0, 3).map(tx => (
+            <div key={tx.id} className="flex justify-between items-center">
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${tx.type === 'income' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-slate-800 text-slate-400'}`}>
+                  {tx.type === 'income' ? <ArrowDownLeft size={16}/> : <ArrowUpRight size={16}/>}
+                </div>
+                <div><p className="text-white text-sm font-bold">{tx.merchant}</p><p className="text-slate-500 text-xs">{tx.date}</p></div>
+              </div>
+              <p className={`font-bold ${tx.type === 'income' ? 'text-emerald-500' : 'text-white'}`}>{tx.amount.toFixed(2)}€</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const DomiciliationFormView = () => (
+    <div className="animate-in slide-in-from-right duration-500 max-w-xl mx-auto">
+      <div className="flex items-center gap-4 mb-8">
+        <button onClick={() => setActiveTab('payments')} className="p-2 bg-slate-800 rounded-full text-white"><ChevronLeft size={20}/></button>
+        <h2 className="text-xl font-bold text-white">Nueva Domiciliación</h2>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-[2rem] p-6 shadow-2xl">
+        <form onSubmit={handleRegisterDomiciliation} className="space-y-5">
+          <div>
+            <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Nombre de la Empresa / Acreedor</label>
+            <input required name="merchant" placeholder="Ej. Vodafone, Gimnasio City..." className="w-full bg-slate-800 border-none rounded-xl p-4 text-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+          </div>
+
+          <div>
+            <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Cuenta de Cargo (IBAN)</label>
+            <div className="flex items-center gap-3 bg-slate-800 rounded-xl p-4 border border-slate-700">
+              <CreditCard size={20} className="text-slate-500" />
+              <span className="text-white font-mono text-sm">ES21 0049 **** **** 4582</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Frecuencia</label>
+              <select name="frequency" className="w-full bg-slate-800 border-none rounded-xl p-4 text-white focus:ring-2 focus:ring-emerald-500 outline-none appearance-none">
+                <option>Mensual</option>
+                <option>Trimestral</option>
+                <option>Anual</option>
+              </select>
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-500 uppercase block mb-2">Importe (Opcional)</label>
+              <input name="amount" placeholder="Variable" className="w-full bg-slate-800 border-none rounded-xl p-4 text-white focus:ring-2 focus:ring-emerald-500 outline-none" />
+            </div>
+          </div>
+
+          <div className="p-4 bg-emerald-500/5 border border-emerald-500/20 rounded-xl flex gap-3 items-start">
+             <RefreshCw size={18} className="text-emerald-500 mt-0.5" />
+             <p className="text-[10px] text-slate-400 leading-relaxed">Al confirmar, autorizas a NEXUS BANK a procesar los cargos presentados por el acreedor bajo el esquema SEPA Direct Debit.</p>
+          </div>
+
+          <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all flex items-center justify-center gap-2">
+            Confirmar Domiciliación
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+
+  const PaymentsMenu = () => (
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="grid grid-cols-1 gap-4">
+        <button onClick={() => setActiveTab('payForm')} className="bg-slate-900 border border-slate-800 p-6 rounded-3xl flex items-center gap-4 hover:border-blue-500 transition-all text-left">
+          <div className="p-4 bg-blue-600/10 text-blue-500 rounded-2xl"><Receipt size={24} /></div>
+          <div><h4 className="text-white font-bold">Pagar Recibo</h4><p className="text-slate-500 text-xs">Pago puntual manual o por QR</p></div>
+        </button>
+
+        <button onClick={() => setActiveTab('domiciliationForm')} className="bg-slate-900 border border-slate-800 p-6 rounded-3xl flex items-center gap-4 hover:border-emerald-500 transition-all text-left">
+          <div className="p-4 bg-emerald-600/10 text-emerald-500 rounded-2xl"><RefreshCw size={24} /></div>
+          <div><h4 className="text-white font-bold">Domiciliar Recibo</h4><p className="text-slate-500 text-xs">Configurar pagos recurrentes</p></div>
+        </button>
+      </div>
+
+      <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6">
+        <h3 className="text-white font-bold mb-4">Gestión de Domiciliaciones</h3>
+        <div className="space-y-3">
+          {domiciliations.map(dom => (
+            <div key={dom.id} className="p-4 bg-slate-800/40 border border-slate-800 rounded-2xl flex justify-between items-center group">
+              <div className="flex items-center gap-3">
+                <div className="p-2 bg-slate-800 rounded-lg text-slate-400"><Calendar size={18} /></div>
+                <div>
+                  <p className="text-white text-sm font-bold">{dom.merchant}</p>
+                  <p className="text-slate-500 text-[10px] uppercase font-bold tracking-widest">{dom.frequency} • Próximo: {dom.nextDate}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-4">
+                <p className="text-white font-bold text-sm">{typeof dom.amount === 'number' ? `${dom.amount}€` : dom.amount}</p>
+                <button onClick={() => deleteDomiciliation(dom.id)} className="text-slate-600 hover:text-red-500 p-2"><Trash2 size={16}/></button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+
+  const FormPayView = () => (
+    <div className="animate-in slide-in-from-right duration-500 max-w-xl mx-auto">
+      <div className="flex items-center gap-4 mb-8">
+        <button onClick={() => setActiveTab('payments')} className="p-2 bg-slate-800 rounded-full text-white"><ChevronLeft size={20}/></button>
+        <h2 className="text-xl font-bold text-white">Pago de Recibo</h2>
+      </div>
+      <div className="bg-slate-900 border border-slate-800 rounded-[2rem] p-6 shadow-2xl">
+        <form onSubmit={handlePayReceipt} className="space-y-5">
+          <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Entidad Emisora</label>
+          <input required name="issuer" defaultValue={scannedData?.issuer || ""} className="w-full bg-slate-800 border-none rounded-xl p-4 text-white focus:ring-2 focus:ring-blue-500 outline-none" /></div>
+          <div className="grid grid-cols-2 gap-4">
+            <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Identificación</label>
+            <input required name="id" defaultValue={scannedData?.id || ""} className="w-full bg-slate-800 border-none rounded-xl p-4 text-white focus:ring-2 focus:ring-blue-500 outline-none" /></div>
+            <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Referencia</label>
+            <input required name="ref" defaultValue={scannedData?.ref || ""} className="w-full bg-slate-800 border-none rounded-xl p-4 text-white focus:ring-2 focus:ring-blue-500 outline-none" /></div>
+          </div>
+          <div><label className="text-xs font-bold text-slate-500 uppercase block mb-2">Importe (€)</label>
+          <input required type="number" step="0.01" name="amount" defaultValue={scannedData?.amount || ""} className="w-full bg-slate-800 border-none rounded-xl p-5 text-white text-3xl font-bold focus:ring-2 focus:ring-blue-500 outline-none text-center" /></div>
+          <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-4 rounded-xl shadow-lg transition-all">Pagar Ahora</button>
+        </form>
+      </div>
+      <div onClick={() => setIsScanning(true)} className="mt-6 p-4 border-2 border-dashed border-slate-800 rounded-2xl flex items-center justify-center gap-2 text-slate-500 hover:text-blue-500 cursor-pointer transition-all">
+        <ScanLine size={18}/><span className="text-sm font-bold">Escanear Código</span>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-black text-slate-300 font-sans p-4 md:p-8">
+      {isScanning && <ScannerView />}
+      {notification && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-[100] bg-blue-600 text-white px-6 py-3 rounded-full shadow-2xl flex items-center gap-2 animate-in slide-in-from-top-4">
+          <CheckCircle2 size={18} /><span className="text-sm font-bold">{notification}</span>
+        </div>
+      )}
+
+      <div className="max-w-md mx-auto h-full flex flex-col pb-24">
+        <header className="flex justify-between items-center mb-8">
+          <div><h1 className="text-white font-black text-xl italic tracking-tighter">NEXUS BANK</h1><p className="text-slate-500 text-[10px] uppercase font-bold tracking-widest">Digital Banking</p></div>
+          <button className="text-slate-400 relative"><Bell size={24} /><span className="absolute top-0 right-0 w-2 h-2 bg-red-500 rounded-full"></span></button>
+        </header>
+
+        <main className="flex-1">
+          {activeTab === 'dashboard' && <DashboardView />}
+          {activeTab === 'payments' && <PaymentsMenu />}
+          {activeTab === 'payForm' && <FormPayView />}
+          {activeTab === 'domiciliationForm' && <DomiciliationFormView />}
+          {activeTab === 'bizum' && (
+            <div className="text-center p-12 bg-slate-900 rounded-[2rem] border border-slate-800">
+               <SmartphoneNfc size={48} className="mx-auto text-[#00AAAD] mb-4" /><h3 className="text-white font-bold">Bizum</h3><p className="text-slate-500 text-sm mb-6">Mantenimiento</p>
+               <button onClick={() => setActiveTab('dashboard')} className="text-blue-500 font-bold">Volver</button>
+            </div>
+          )}
+        </main>
+
+        <nav className="fixed bottom-6 left-1/2 -translate-x-1/2 w-[90%] max-w-md bg-slate-900/80 backdrop-blur-xl border border-slate-800 p-2 rounded-3xl flex justify-around items-center shadow-2xl z-50">
+          <button onClick={() => setActiveTab('dashboard')} className={`p-4 rounded-2xl transition-all ${activeTab === 'dashboard' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-500'}`}><LayoutDashboard size={20} /></button>
+          <button onClick={() => setActiveTab('payments')} className={`p-4 rounded-2xl transition-all ${activeTab === 'payments' || activeTab === 'payForm' || activeTab === 'domiciliationForm' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-500'}`}><Receipt size={20} /></button>
+          <button className="p-4 rounded-2xl text-slate-500"><History size={20} /></button>
+        </nav>
+      </div>
+    </div>
+  );
+}
